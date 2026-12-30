@@ -50,8 +50,8 @@ const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const url=encodeURIComponent,seriesName=x=>x.collection?.trim()||x.n.trim(),link=n=>'#series/'+url(n),product=x=>'#product/'+url(x.id)
 let previewKeys=new Set()
 function preview(k){
- if(previewKeys.has(k))return 'thumb-'+k.replace('.','-')+'.webp'
- return /^clean-(w0|w1|m80|g641)\.png$/.test(k)?k.replace('.png','-1600.webp'):k
+ if(previewKeys.has(k))return 'thumb-'+k.replace(/-(jpeg|jpg|png)\.webp$/,'.$1').replace('.','-')+'.webp'
+ return /^clean-(w0|w1|m80|g641)-png\.webp$/.test(k)?k.replace('-png.webp','-1600.webp'):k
 }
 const img=(k,alt='',priority=false,defer=false)=>`<img draggable="false" ${priority?'fetchpriority="high"':'loading="lazy" decoding="async"'} ${defer?'data-lazy':'src'}="./img/${url(k)}" alt="${esc(alt)}">`
 const deferredMedia=new IntersectionObserver(entries=>{
@@ -72,8 +72,8 @@ const name=x=>types[x.c].single+' '+x.n
 const icon=(d)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
 function heroPhoto(n){
  const key=cover(n)
- if(!/^clean-(w0|w1|m80|g641)\.png$/.test(key))return img(key,n,true)
- const base='./img/'+key.slice(0,-4)
+ if(!/^clean-(w0|w1|m80|g641)-png\.webp$/.test(key))return img(key,n,true)
+ const base='./img/'+key.slice(0,-9)
  return '<picture><source type="image/webp" srcset="'+base+'-800.webp 800w, '+base+'-1600.webp 1600w" sizes="(max-width:760px) 140vh, 100vw">'+img(key,n,true)+'</picture>'
 }
 const button=(act,label,content=label)=>`<button data-do="${act}" aria-label="${esc(label)}">${content}</button>`
@@ -85,7 +85,7 @@ const find=id=>products.find(x=>x.id===id)
 const bySeries=n=>products.filter(x=>seriesName(x)===n)
 const roomTypes=[['Гостиная',[0,1,2,6,8,9,13,14,15,16,18]],['Столовая',[3,4,7,10,11,17,19,20,21]],['Спальня',[5,12,22]]]
 const room=n=>scenes.find(s=>s[0]===n)
-const cover=n=>room(n)?slideOverrides[room(n)[1]]||'clean-'+room(n)[1]+'.png':db.galleries?.[n]?.[0]||(bySeries(n).find(x=>!x.k.includes('studio'))||bySeries(n)[0])?.k
+const cover=n=>room(n)?slideOverrides[room(n)[1]]||'clean-'+room(n)[1]+'-png.webp':db.galleries?.[n]?.[0]||(bySeries(n).find(x=>!x.k.includes('studio'))||bySeries(n)[0])?.k
 const price=(x,label='Узнать цену')=>button('price:'+x.id,label)
 const filter=q=>products.filter(x=>[name(x),seriesName(x),types[x.c].title,x.variant].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
 const categoryLinks=()=>types.map((t,i)=>groups[i].length?`<a href="#catalog/${i}">${esc(t.title)}</a>`:'').join('')
@@ -178,7 +178,7 @@ const related=(t,rows)=>rows.length?`<section class="wrap related"><div class="r
 function collection(n){
  const rows=models(bySeries(n))
  if(!rows.length)return collections()
- const pics=[db.galleries?.[n]?.[0]||cover(n),...(db.galleries?.[n]||[]).filter(k=>!k.includes('studio')), ...rows.map(x=>x.k).filter(k=>!k.includes('studio'))].filter(k=>n!=='Calista'||k!=='mdl-88bfdab49d7a38923c5a82.jpeg')
+ const pics=[db.galleries?.[n]?.[0]||cover(n),...(db.galleries?.[n]||[]).filter(k=>!k.includes('studio')), ...rows.map(x=>x.k).filter(k=>!k.includes('studio'))].filter(k=>n!=='Calista'||k!=='mdl-88bfdab49d7a38923c5a82-jpeg.webp')
  return `<div class="wrap spread productSpread">${gallery(pics,n,true)}<section class="spec"><h1>Коллекция ${esc(n)}</h1>${button('set','Узнать цену комплекта')}${button('addCollection','Добавить коллекцию в корзину')}${accordion('Состав коллекции · '+rows.length,'<div class="collectionItems">'+rows.map(x=>`<a href="${product(x)}">${esc(name(x))} ${esc(dimension(x))}</a>`).join('')+'</div>')}${serviceRows()}</section></div>${bar}${related('Предметы коллекции',rows)}`
 }
 let specObserver
@@ -758,7 +758,7 @@ function render(keep=false,animateSection=false){
  else scrollTo(0,state.y||0)
  position()
 }
-const fetchCatalog=()=>fetch('./catalog.json?v=d27e831aff3347f1')
+const fetchCatalog=()=>fetch('./catalog.json?v=1ef3ab188c5ded9d',{cache:'force-cache'})
 async function start(){
  try{
  const response=await fetchCatalog()
