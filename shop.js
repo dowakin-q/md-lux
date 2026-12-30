@@ -324,6 +324,10 @@ function selectPiece(index,direction=0){
  piece=target
  const item=roomItems[piece]
  if(old){
+  stage.querySelectorAll('.out').forEach(frame=>frame.remove())
+  const current=getComputedStyle(old)
+  old.style.setProperty('--from',current.transform)
+  old.style.setProperty('--alpha',current.opacity)
   old.inert=true
   old.style.setProperty('--shift',-delta*90+'%')
   old.classList.add('out')
@@ -347,9 +351,7 @@ function renderInterior(){
  roomItems=[...new Set([...pins.map(([id])=>find(id)),...list])]
  const copy=scene?.copy||'Подберите предметы одной серии для вашей комнаты. Сравните формы, материалы и размеры в карточках моделей.'
  const label=title.toUpperCase()
- const source='./img/'+url(preview(key))
-
- const word=`<svg viewBox="0 0 640 96" aria-hidden="true"><defs><pattern id="texture" patternUnits="userSpaceOnUse" width="640" height="96"><image href="${source}" width="640" height="96" preserveAspectRatio="xMidYMid slice"/></pattern></defs><text x="0" y="82" font-size="100" font-weight="800" textLength="636" lengthAdjust="spacingAndGlyphs" fill="url(#texture)">${esc(label)}</text></svg>`
+ const word=`<svg viewBox="0 0 640 96" aria-hidden="true"><text y="82" font-size="100" font-weight="800" textLength="636" lengthAdjust="spacingAndGlyphs" fill="#795f49">${esc(label)}</text></svg>`
  $('#interior').innerHTML=`<section class="roomIntro"><h2>${title} ${esc(n)}</h2>
  <p>${copy} ${pins.length?'Выберите точку на фото, чтобы рассмотреть предмет.':''}</p></section>
  <section class="roomVisual"><div class="roomWord">${word}</div><div class="roomShot"><a href="${link(n)}">${img(preview(key),title+' '+n)}</a>${pins.map(([id,x,y],i)=>`<button class="pin" data-i="${i}" data-x="${x}" data-y="${y}" aria-label="${esc(name(find(id)))}" hidden></button>`).join('')}</div></section>
@@ -362,7 +364,33 @@ function renderInterior(){
  photoObserver?.disconnect()
  photoObserver=new ResizeObserver(positionPins)
  photoObserver.observe($('.roomShot img'))
- $('.roomShot img').onload=positionPins
+ const photo=$('.roomShot img'),visual=$('.roomVisual'),letters=$('.roomWord')
+ const ready=async()=>{
+  if(!visual.isConnected||visual.classList.contains('ready'))return
+  positionPins()
+  visual.classList.add('ready')
+  if(!photo.naturalWidth)return
+  await document.fonts.ready
+  if(!visual.isConnected)return
+  // Paint from the loaded photo instead of referencing an SVG pattern in Safari.
+  const canvas=document.createElement('canvas')
+  canvas.width=1920;canvas.height=288
+  const ctx=canvas.getContext('2d')
+  if(!ctx)return
+  ctx.scale(3,3)
+  ctx.font='800 100px '+getComputedStyle(letters).fontFamily
+  ctx.save()
+  ctx.scale(636/ctx.measureText(label).width,1)
+  ctx.fillText(label,0,82)
+  ctx.restore()
+  ctx.globalCompositeOperation='source-in'
+  const scale=Math.max(640/photo.naturalWidth,96/photo.naturalHeight)
+  const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale
+  ctx.drawImage(photo,(640-w)/2,(96-h)/2,w,h)
+  letters.replaceChildren(canvas)
+ }
+ photo.onload=photo.onerror=ready
+ if(photo.complete)ready()
  if(roomItems.length)selectPiece(piece)
  swipe($('.pieceStage'),d=>selectPiece(piece+d,d))
  mark('interior',interior)
@@ -371,7 +399,7 @@ function revealRoom(){
  const block=$('.focusRoom')
  roomObserver?.disconnect()
  roomObserver=new IntersectionObserver(entries=>{
-  if(entries[0].isIntersecting){block.classList.add('entered');roomObserver.disconnect()}
+  if(block.isConnected&&entries.some(entry=>entry.isIntersecting)){block.classList.add('entered');roomObserver.disconnect()}
  },{rootMargin:'0px 0px -8% 0px'})
  roomObserver.observe(block)
 }
@@ -708,7 +736,7 @@ function render(keep=false,animateSection=false){
  else scrollTo(0,state.y||0)
  position()
 }
-const fetchCatalog=()=>fetch('./catalog.json?v=d923e9ecbb16c407')
+const fetchCatalog=()=>fetch('./catalog.json?v=0822f897d7e54c2b')
 async function start(){
  try{
  const response=await fetchCatalog()
