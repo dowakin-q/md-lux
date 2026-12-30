@@ -54,8 +54,8 @@ nav section a{display:block;padding:12px 0;font-size:13px;text-transform:none;le
 .sceneNav{position:absolute;right:3%;bottom:7%;display:flex;gap:1.5vw;align-items:center;width:43%;z-index:2}
 .sceneNav button{position:relative;flex:1;font-size:clamp(17px,1.6vw,28px);text-align:left;color:#fffc;border-bottom:1px solid #fff6;padding-bottom:9px}
 .sceneNav .on{color:white}
-.sceneNav .on:after{content:"";position:absolute;bottom:-1px;left:0;height:2px;width:100%;background:white;animation:progress 7s linear both;transform-origin:left;animation-play-state:paused}
-.running .on:after{animation-play-state:running}
+.sceneNav .slideMeter{position:absolute;bottom:-1px;left:0;height:2px;width:100%;background:white;transform-origin:left;pointer-events:none}
+.hero.hoverPause .slideMeter{transform:none!important}
 
 @keyframes progress{from{transform:scaleX(0)}}
 @keyframes fade{from{opacity:0}}

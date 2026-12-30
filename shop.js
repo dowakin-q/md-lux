@@ -274,14 +274,30 @@ function home(){
  <h2>${['Istanbul','Revora','Calista'].map((n,i)=>`<span ${i?'aria-hidden="true"':''} data-interior="./img/${url(preview(cover(n)))}">Связаться с нами</span>`).join('')}</h2>
  <p>Пришлите название модели или список из корзины. Менеджер уточнит стоимость, наличие и сроки поставки.</p><div class="contactActions">${db.phone?`<a href="tel:+${esc(db.phone)}">+${esc(db.phone)}</a>`:''}${button('contact','Написать в WhatsApp')}</div></section>`
 }
-function schedule(){
- clearTimeout(timer)
- const hero=$('.hero')
- if(!hero)return
- const running=!document.hidden&&!layer.open&&!sideMenu.open&&!msg.open&&hero.getBoundingClientRect().bottom>0&&!$('.sceneNav:hover')&&!motion.matches
- hero.classList.toggle('running',running)
- if(running)timer=setTimeout(()=>slide(active+1),7000)
+function stopSlide(){
+ if(timer){timer.onfinish=null;timer.cancel();timer=null}
 }
+function schedule(){
+ const hero=$('.hero')
+ if(!hero||!timer)return
+ const running=!document.hidden&&!layer.open&&!sideMenu.open&&!msg.open&&hero.getBoundingClientRect().bottom>0&&!hero.matches('.hoverPause')&&!motion.matches
+ if(running&&timer.playState==='paused')timer.play()
+ if(!running&&timer.playState==='running')timer.pause()
+}
+function startSlide(box){
+ stopSlide()
+ $('.sceneNav .slideMeter')?.remove()
+ const meter=document.createElement('span')
+ meter.className='slideMeter'
+ meter.ariaHidden='true'
+ $('.sceneNav .on').append(meter)
+ if(motion.matches)return
+ const clock=meter.animate([{transform:'scaleX(.04)'},{transform:'scaleX(1)'}],{duration:7000,fill:'both'})
+ timer=clock
+ clock.onfinish=()=>{if(timer===clock&&box.isConnected)slide(active+1)}
+ schedule()
+}
+motion.addEventListener('change',()=>{if($('#scene'))startSlide($('#scene'))})
 function slide(i){
  active=(i+featured.length)%featured.length
  const [n,k]=featured[active],box=$('#scene')
@@ -294,7 +310,7 @@ function slide(i){
   setTimeout(()=>prev.remove(),motion.matches?0:1050)
  }
  all('.sceneNav button').forEach((el,j)=>{el.classList.toggle('on',j===active);el.ariaPressed=String(j===active)})
- schedule()
+ startSlide(box)
 }
 // Coordinates are percentages of each original MD lux room photograph.
 const roomScenes={
@@ -424,7 +440,13 @@ function initHome(){
  looks.onscroll=()=>$('.interiors progress').value=(looks.scrollLeft+looks.clientWidth)/looks.scrollWidth
  looks.onscroll()
  const nav=$('.sceneNav')
- nav.onmouseleave=schedule;nav.onmouseenter=schedule
+ const hero=nav.closest('.hero')
+ const cache=document.createElement('div')
+ cache.hidden=true
+ cache.innerHTML=featured.map(([n],i)=>i===active?'':heroPhoto(n).replace('fetchpriority="high"','fetchpriority="low"')).join('')
+ hero.append(cache)
+ nav.onpointerenter=e=>{if(e.pointerType==='mouse'){hero.classList.add('hoverPause');schedule()}}
+ nav.onpointerleave=nav.onpointercancel=()=>{hero.classList.remove('hoverPause');schedule()}
  all('.sceneNav button').forEach((b,i)=>b.onpointerenter=e=>{if(e.pointerType==='mouse'&&i!==active)slide(i)})
  swipe($('.hero'),d=>slide(active+d))
  const cards=all('.fold a'),mobileFold=matchMedia('(max-width:650px)')
@@ -708,7 +730,7 @@ function position(){
 }
 function render(keep=false,animateSection=false){
  deferredMedia.disconnect();specObserver?.disconnect();roomObserver?.disconnect();photoObserver?.disconnect()
- clearTimeout(timer);hideNav();sideMenu.close();layer.close();msg.close()
+ stopSlide();hideNav();sideMenu.close();layer.close();msg.close()
  const hash=location.hash,arg=routeValue(),params=new URLSearchParams(hash.split('?')[1])
  route=hash.slice(1).split(/[/?]/)[0]
  const state=history.state?.hash===hash?history.state:{hash,previous:!!previousHash,y:0}
@@ -736,7 +758,7 @@ function render(keep=false,animateSection=false){
  else scrollTo(0,state.y||0)
  position()
 }
-const fetchCatalog=()=>fetch('./catalog.json?v=0822f897d7e54c2b')
+const fetchCatalog=()=>fetch('./catalog.json?v=d27e831aff3347f1')
 async function start(){
  try{
  const response=await fetchCatalog()
